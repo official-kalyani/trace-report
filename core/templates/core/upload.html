@@ -1,0 +1,145 @@
+{% extends "core/base.html" %}
+{% block content %}
+<style>
+  #upload-preloader[hidden] { display: none; }
+  .upload-preloader-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(15 23 42 / 72%);
+    backdrop-filter: blur(4px);
+  }
+  .upload-preloader-card {
+    width: min(100%, 26rem);
+    border-radius: 1.25rem;
+    background: white;
+    padding: 2rem;
+    text-align: center;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 25%);
+  }
+  .upload-jeep-track {
+    position: relative;
+    height: 5.5rem;
+    overflow: hidden;
+    margin: 1rem 0;
+    border-bottom: 3px dashed #cbd5e1;
+  }
+  .upload-jeep {
+    position: absolute;
+    bottom: .35rem;
+    left: 50%;
+    width: 7rem;
+    height: 4.5rem;
+    transform: translateX(-50%);
+    animation: jeep-bounce .65s ease-in-out infinite alternate;
+  }
+  .upload-jeep-light { animation: jeep-flash .45s steps(1, end) infinite; }
+  .upload-jeep-light-blue { animation-delay: .225s; }
+  @keyframes jeep-bounce {
+    from { margin-left: -1.2rem; }
+    to { margin-left: 1.2rem; }
+  }
+  @keyframes jeep-flash {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: .2; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .upload-jeep, .upload-jeep-light { animation: none; }
+  }
+</style>
+<main>
+  <h2 class="font-display text-3xl font-extrabold tracking-tight">Excel Upload</h2>
+  <p class="muted">Upload XLSX, XLS or CSV records up to 50 MB. Request ID and IMEI are required.</p>
+  <div class="card mb-5 p-4 sm:p-6">
+    <form id="excel-upload-form" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button id="excel-upload-submit" class="w-full rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-900 sm:w-auto">Upload and Import</button>
+    </form>
+    <p class="muted mt-4 text-sm">
+      Repeated Request IDs and IMEIs are allowed. Invalid rows are retained in the rejected-row log.
+      Deleting an upload removes its stored file and upload history but keeps imported records.
+      Re-uploading that spreadsheet will import its records again.
+    </p>
+  </div>
+  <div class="card p-4 sm:p-6">
+    <h5 class="mb-4 text-lg font-bold">Recent uploads</h5>
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Rows</th>
+            <th>Imported</th>
+            <th>Rejected</th>
+            <th>Date</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in batches %}
+            <tr>
+              <td>{{ b.original_filename }}</td>
+              <td>{{ b.total_rows }}</td>
+              <td>{{ b.imported_rows }}</td>
+              <td>{{ b.rejected_rows }}</td>
+              <td>{{ b.created_at }}</td>
+              <td>
+                <form method="post" action="{% url 'delete_upload' b.pk %}"
+                      onsubmit="return confirm('Delete this upload and its stored file? Imported records will be kept.');">
+                  {% csrf_token %}
+                  <button class="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50" type="submit">Delete upload</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="muted">No uploads yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<div id="upload-preloader" class="upload-preloader-backdrop" role="status" aria-live="polite" aria-label="Uploading spreadsheet" hidden>
+  <div class="upload-preloader-card">
+    <div class="upload-jeep-track" aria-hidden="true">
+      <svg class="upload-jeep" viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
+        <rect x="49" y="13" width="13" height="7" rx="2" fill="#ef4444" class="upload-jeep-light" />
+        <rect x="64" y="13" width="13" height="7" rx="2" fill="#2563eb" class="upload-jeep-light upload-jeep-light-blue" />
+        <path d="M13 51h12l9-22h64l16 22h11v22H13z" fill="#f8fafc" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" />
+        <path d="M39 33h27v17H32zM71 33h23l12 17H71z" fill="#bfdbfe" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" />
+        <path d="M13 57h112v10H13z" fill="#1d4ed8" />
+        <rect x="19" y="52" width="12" height="7" rx="2" fill="#fef08a" />
+        <rect x="108" y="52" width="11" height="7" rx="2" fill="#fecaca" />
+        <circle cx="39" cy="72" r="11" fill="#1e293b" />
+        <circle cx="39" cy="72" r="5" fill="#cbd5e1" />
+        <circle cx="101" cy="72" r="11" fill="#1e293b" />
+        <circle cx="101" cy="72" r="5" fill="#cbd5e1" />
+      </svg>
+    </div>
+    <p class="mb-1 text-lg font-bold text-slate-900">Uploading your data</p>
+    <p class="text-sm text-slate-600">The police jeep is on its way. Please keep this page open.</p>
+  </div>
+</div>
+<script>
+  (() => {
+    const form = document.getElementById("excel-upload-form");
+    if (!form) return;
+    form.addEventListener("submit", (event) => {
+      if (form.dataset.submitting === "true") {
+        event.preventDefault();
+        return;
+      }
+      form.dataset.submitting = "true";
+      form.setAttribute("aria-busy", "true");
+      document.getElementById("upload-preloader").hidden = false;
+      const button = document.getElementById("excel-upload-submit");
+      button.disabled = true;
+      button.textContent = "Uploading…";
+    });
+  })();
+</script>
+{% endblock %}

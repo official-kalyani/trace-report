@@ -1,0 +1,163 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18264f">
+  <title>Cyber Expert</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Inter", "sans-serif"],
+            display: ["Plus Jakarta Sans", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+{% if request.user.is_authenticated %}
+  <div class="gov-ribbon">
+    <span>Odisha Police · Cyber Crime Branch</span>
+    <span>Mobile Theft &amp; Recovery Portal</span>
+  </div>
+  <header class="top-header">
+    <a class="brand-group no-underline" href="{% url 'dashboard' %}">
+      <span class="emblem-badge" aria-hidden="true">
+        <img src="{% static 'images/odisha-police-logo.webp' %}" alt="">
+      </span>
+      <div class="brand-title-wrap">
+        <div class="brand-agency">
+          <h1>CID CB</h1>
+          <span class="agency-pill">Odisha Police</span>
+        </div>
+        <span class="brand-subtitle">Mobile Theft Tracing &amp; Recovery Management</span>
+      </div>
+    </a>
+    <div class="header-actions">
+      {% if request.user.is_superuser %}
+        <div class="officer-menu">
+          <button class="officer-chip officer-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="officer-menu-options">
+            <span class="officer-avatar" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
+            <span class="officer-meta">
+              <span class="officer-name">{{ request.user.username }}</span>
+              <span class="officer-role">{{ request.user.profile.get_role_display|default:"Administrator" }}</span>
+            </span>
+            <svg class="officer-menu-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="officer-menu-options" id="officer-menu-options" hidden>
+            <a href="{% url 'password_change' %}">Change password</a>
+            <a href="/admin/">Admin</a>
+          </div>
+        </div>
+      {% else %}
+        <div class="officer-chip">
+          <span class="officer-avatar" aria-hidden="true">{{ request.user.username|slice:":2"|upper }}</span>
+          <span class="officer-meta">
+            <span class="officer-name">{{ request.user.username }}</span>
+            <span class="officer-role">{{ request.user.profile.get_role_display|default:"Officer" }}</span>
+          </span>
+        </div>
+      {% endif %}
+      <a class="btn-signout" href="{% url 'logout' %}">Sign out</a>
+    </div>
+  </header>
+  <nav class="navline" aria-label="Main navigation">
+    <div class="w-full">
+      <button id="navToggle" class="navbar-toggler lg:hidden" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="Toggle navigation">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div id="mainNavigation" class="hidden lg:flex">
+        <div class="navbar-nav flex flex-col lg:flex-row">
+          <a class="nav-link{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}" href="{% url 'dashboard' %}">Dashboard</a>
+          {% if request.user.is_superuser or request.user.profile.role == "ADMIN" %}
+            <!-- <a class="nav-link{% if request.resolver_match.url_name == 'upload' or request.resolver_match.url_name == 'delete_upload' %} active{% endif %}" href="{% url 'upload' %}">Excel Upload</a> -->
+          {% endif %}
+          <a class="nav-link{% if request.resolver_match.url_name == 'records' or request.resolver_match.url_name == 'record_detail' or request.resolver_match.url_name == 'delete_record' or request.resolver_match.url_name == 'delete_all_records' or request.resolver_match.url_name == 'mark_record_recovered' %} active{% endif %}" href="{% url 'records' %}">Records</a>
+          {% if request.user.is_superuser or request.user.profile.role == "ADMIN" %}
+            <!-- <a class="nav-link{% if request.resolver_match.url_name == 'assignments' or request.resolver_match.url_name == 'update_assignment' %} active{% endif %}" href="{% url 'assignments' %}">District Assignments</a> -->
+          {% endif %}
+          {% if request.user.is_superuser or request.user.profile.role == "ADMIN" or request.user.profile.role == "DISTRICT" or request.user.profile.role == "VIEWER" %}
+            <a class="nav-link{% if request.resolver_match.url_name == 'notifications' or request.resolver_match.url_name == 'mark_notification_read' %} active{% endif %}" href="{% url 'notifications' %}">
+              Notifications
+              {% if unread_notification_count %}
+                <span class="nav-badge" aria-label="{{ unread_notification_count }} unread notifications">{{ unread_notification_count }}</span>
+              {% endif %}
+            </a>
+          {% endif %}
+          {% if request.user.is_superuser or request.user.profile.role == "ADMIN" %}
+            <!-- <a class="nav-link{% if request.resolver_match.url_name == 'pin_master' %} active{% endif %}" href="{% url 'pin_master' %}">PIN Master</a> -->
+            <a class="nav-link{% if request.resolver_match.url_name == 'officers' %} active{% endif %}" href="{% url 'officers' %}">Officers</a>
+            {% if request.user.is_superuser %}
+              <a class="nav-link{% if request.resolver_match.url_name == 'core_auditlog_changelist' %} active{% endif %}" href="{% url 'admin:core_auditlog_changelist' %}">Audit Logs</a>
+            {% endif %}
+          {% endif %}
+          {% if request.user.is_superuser or request.user.profile.role == "ADMIN" or request.user.profile.role == "VIEWER" %}
+            <a class="nav-link{% if request.resolver_match.url_name == 'reports' %} active{% endif %}" href="{% url 'reports' %}">Reports</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+{% endif %}
+{% if messages %}
+  <div class="messages" role="status">
+    {% for message in messages %}
+      <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800">{{ message }}</div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% block content %}{% endblock %}
+{% if request.user.is_authenticated %}
+  <footer class="gov-footer">
+    <span>Odisha Police · Cyber Crime Branch</span>
+    <span>Mobile Theft &amp; Recovery Portal</span>
+  </footer>
+{% endif %}
+<script>
+  const navToggle = document.getElementById("navToggle");
+  const mainNavigation = document.getElementById("mainNavigation");
+  if (navToggle && mainNavigation) {
+    navToggle.addEventListener("click", () => {
+      const isOpen = navToggle.getAttribute("aria-expanded") === "true";
+      navToggle.setAttribute("aria-expanded", String(!isOpen));
+      mainNavigation.classList.toggle("hidden", isOpen);
+    });
+  }
+
+  const officerMenu = document.querySelector(".officer-menu");
+  const officerMenuTrigger = officerMenu?.querySelector(".officer-menu-trigger");
+  const officerMenuOptions = officerMenu?.querySelector(".officer-menu-options");
+  if (officerMenu && officerMenuTrigger && officerMenuOptions) {
+    officerMenuTrigger.addEventListener("click", () => {
+      const isOpen = officerMenuTrigger.getAttribute("aria-expanded") === "true";
+      officerMenuTrigger.setAttribute("aria-expanded", String(!isOpen));
+      officerMenuOptions.hidden = isOpen;
+    });
+    document.addEventListener("click", (event) => {
+      if (!officerMenu.contains(event.target)) {
+        officerMenuTrigger.setAttribute("aria-expanded", "false");
+        officerMenuOptions.hidden = true;
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        officerMenuTrigger.setAttribute("aria-expanded", "false");
+        officerMenuOptions.hidden = true;
+        officerMenuTrigger.focus();
+      }
+    });
+  }
+</script>
+</body>
+</html>

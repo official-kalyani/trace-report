@@ -1,0 +1,33 @@
+{% extends "core/base.html" %}
+{% block content %}
+<main>
+  <div class="mb-5">
+    <h2 class="font-display text-3xl font-extrabold tracking-tight">District Assignments</h2>
+    <p class="muted">Review assignments and update recovery progress.</p>
+  </div>
+  <div class="card overflow-hidden p-4 sm:p-6">
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>Request ID</th><th>District</th><th>Officer</th><th>Forwarded</th><th>Acknowledgement</th><th>Recovery update</th></tr></thead>
+        <tbody>
+          {% for a in assignments %}
+            <tr>
+              <td><a href="{% url 'record_detail' a.record_id %}">{{ a.record.request_id }}</a></td>
+              <td>{{ a.district }}</td><td>{{ a.officer.username }}</td><td>{{ a.assigned_at }}</td><td>{{ a.acknowledgement_status }}</td>
+              <td>
+                <form method="post" action="{% url 'update_assignment' a.pk %}" class="flex flex-wrap gap-2">
+                  {% csrf_token %}
+                  <select name="status" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">{% for value,label in a.record.RECOVERY %}<option value="{{ value }}" {% if value == a.record.recovery_status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+                  <input type="date" name="recovery_date" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                  <input name="remarks" maxlength="4000" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Remarks">
+                  <button class="rounded-lg bg-slate-950 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-900">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}<tr><td colspan="6" class="muted">No assignments.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+{% endblock %}

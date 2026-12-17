@@ -1,0 +1,663 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block content %}
+<main class="dashboard-main !px-4 !py-8 sm:!px-6 lg:!px-8">
+  <div class="page-header !mb-8 !flex !flex-col !items-start !gap-5 sm:!flex-row sm:!items-end sm:!justify-between">
+    <div>
+      <div class="eyebrow">Operations overview</div>
+      <h2 class="font-display text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Dashboard</h2>
+      <p class="page-desc !mt-2 !text-sm">Mobile theft records, district jurisdiction, and recovery position</p>
+    </div>
+    <div class="header-cta-group !flex !flex-wrap !items-center !gap-3">
+      {% if can_export_records %}
+        <a class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50" href="{% url 'export_dashboard_excel' %}{% if filter_query %}?{{ filter_query }}{% endif %}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Excel
+        </a>
+      {% endif %}
+      {% if request.user.is_superuser or request.user.profile.role == "ADMIN" %}
+        <a class="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-900" href="{% url 'upload' %}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          Upload Excel
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if announcements %}
+    <section class="announcement-panel group !mb-6 !grid !grid-cols-1 !items-center !gap-3 !overflow-hidden !rounded-2xl !border !border-blue-200 !bg-gradient-to-r !from-slate-950 !via-blue-950 !to-slate-900 !p-4 !shadow-[0_18px_45px_-28px_rgba(15,23,42,.65)] sm:!grid-cols-[auto_minmax(0,1fr)_auto] sm:!gap-5 sm:!px-5" aria-labelledby="announcement-heading">
+      <div class="flex items-center gap-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-400/15 text-amber-300" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+        </span>
+        <h3 id="announcement-heading" class="announcement-label !text-sm !font-bold !uppercase !tracking-[0.12em] !text-white">Announcements</h3>
+      </div>
+      <div class="announcement-window !rounded-lg !border !border-white/10 !bg-white/5">
+        <div class="announcement-track group-hover:[animation-play-state:paused]">
+          <div class="announcement-group">
+            {% for announcement in announcements %}
+              <div class="announcement-item !items-center !gap-2 !text-slate-200">
+                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden="true"></span>
+                <strong class="!font-bold !text-amber-300">{{ announcement.title }}</strong>
+                <span>{{ announcement.message }}</span>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="announcement-group" aria-hidden="true">
+            {% for announcement in announcements %}
+              <div class="announcement-item !items-center !gap-2 !text-slate-200">
+                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden="true"></span>
+                <strong class="!font-bold !text-amber-300">{{ announcement.title }}</strong>
+                <span>{{ announcement.message }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% if request.user.is_superuser %}
+        <a class="announcement-manage !rounded-lg !border !border-white/15 !bg-white/10 !px-3 !py-2 !text-center !text-xs !font-semibold !text-white !transition hover:!bg-white/20" href="{% url 'admin:core_announcement_changelist' %}">Manage</a>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if request.user.is_superuser %}
+  {{ district_pending_data|json_script:"odisha-pending-data" }}
+  <section class="mb-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_70px_-34px_rgba(15,23,42,.38)]" aria-labelledby="odisha-map-heading">
+    <div class="bg-gradient-to-r from-slate-950 via-blue-950 to-indigo-950 px-5 py-6 text-white sm:px-7">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-blue-100"><span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>District intelligence</span>
+          <h3 id="odisha-map-heading" class="mt-3 font-display text-2xl font-extrabold !text-white sm:text-3xl">Odisha pending records map</h3>
+          <p class="mt-1 max-w-2xl text-sm text-blue-100">Hover over a district to see pending cases. Select it to open the district summary.</p>
+        </div>
+        <div class="inline-flex w-fit items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3">
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-400/15 text-rose-200" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 1.8 18.1A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.9L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+          </span>
+          <span><span class="block text-[11px] font-bold uppercase tracking-wider text-blue-100">Open cases</span><strong class="font-display text-2xl font-extrabold" id="odisha-pending-total">{{ pending }}</strong></span>
+        </div>
+      </div>
+    </div>
+    <div class="grid gap-5 bg-gradient-to-br from-slate-50 to-blue-50/50 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(250px,.7fr)] lg:gap-7 lg:p-7">
+      <div id="odisha-map-wrap" class="relative flex min-h-[360px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 shadow-inner sm:min-h-[500px] sm:p-4">
+        <div id="odisha-map-loading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/90 text-sm font-semibold text-slate-500">Loading district boundaries…</div>
+        <div id="odisha-map-tooltip" class="pointer-events-none absolute z-20 hidden rounded-xl bg-slate-950 px-3 py-2 text-xs text-white shadow-xl" role="status"></div>
+        <svg id="odisha-map" class="h-full max-h-[620px] min-h-[340px] w-full" viewBox="0 0 760 650" role="group" aria-label="Interactive map of Odisha districts"></svg>
+      </div>
+      <aside id="odisha-selected-panel" class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_14px_40px_-28px_rgba(15,23,42,.38)] transition sm:p-6" aria-live="polite" aria-labelledby="odisha-selected-heading" tabindex="-1">
+        <div class="flex items-center justify-between gap-3">
+          <span class="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-700"><span class="h-1.5 w-1.5 rounded-full bg-blue-600"></span>Selected district</span>
+          <svg class="text-blue-600" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
+        </div>
+        <h4 id="odisha-selected-heading" class="mt-5 font-display text-2xl font-extrabold text-slate-900">Choose a district</h4>
+        <p id="odisha-selected-state" class="mt-1 text-sm text-slate-500">Select a district on the map to see its pending case count.</p>
+        <div class="my-6 rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50 to-orange-50 p-5">
+          <span class="text-xs font-bold uppercase tracking-wider text-rose-700">Pending records</span>
+          <div class="mt-1 flex items-end gap-2"><strong id="odisha-selected-count" class="font-display text-5xl font-extrabold tracking-tight text-rose-700">—</strong><span class="mb-1 text-sm font-medium text-rose-700">cases</span></div>
+        </div>
+        <!-- <a id="odisha-view-pending" class="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-200" href="{% url 'dashboard' %}?status=NOT_RECOVERED">
+          View pending records <span aria-hidden="true">→</span>
+        </a> -->
+        <p id="odisha-map-message" class="mt-3 text-center text-xs text-slate-400">District boundaries are interactive. Counts follow your assigned records.</p>
+      </aside>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="kpi-grid" aria-label="Key performance metrics">
+    <div class="kpi-card total !rounded-2xl !border-slate-200 !bg-gradient-to-br !from-white !to-slate-50/80 !p-5 !shadow-[0_12px_35px_-18px_rgba(15,23,42,.38)]">
+      <div class="kpi-top">
+        <span class="kpi-label !text-[11px] !tracking-[0.12em]">Total records</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value !text-4xl">{{ total }}</div>
+      <div class="kpi-foot !mt-4"><span>Visible case registry</span><span class="kpi-tag !rounded-full !bg-slate-100 !px-2.5 !py-1">Live data</span></div>
+    </div>
+    <div class="kpi-card recovered !rounded-2xl !border-slate-200 !bg-gradient-to-br !from-white !to-emerald-50/60 !p-5 !shadow-[0_12px_35px_-18px_rgba(15,23,42,.38)]">
+      <div class="kpi-top">
+        <span class="kpi-label !text-[11px] !tracking-[0.12em]">Recovered</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value !text-4xl">{{ recovered }}</div>
+      <div class="kpi-foot !mt-4"><span>Recovery outcome</span><span class="kpi-tag !rounded-full !bg-emerald-100 !px-2.5 !py-1 !text-emerald-700">Closed</span></div>
+    </div>
+    <div class="kpi-card not-recovered !rounded-2xl !border-slate-200 !bg-gradient-to-br !from-white !to-rose-50/60 !p-5 !shadow-[0_12px_35px_-18px_rgba(15,23,42,.38)]">
+      <div class="kpi-top">
+        <span class="kpi-label !text-[11px] !tracking-[0.12em]">Not recovered</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value !text-4xl">{{ pending }}</div>
+      <div class="kpi-foot !mt-4"><span>Pending recovery</span><span class="kpi-tag !rounded-full !bg-rose-100 !px-2.5 !py-1 !text-rose-700">Open</span></div>
+    </div>
+    <div class="kpi-card investigation !rounded-2xl !border-slate-200 !bg-gradient-to-br !from-white !to-amber-50/60 !p-5 !shadow-[0_12px_35px_-18px_rgba(15,23,42,.38)]">
+      <div class="kpi-top">
+        <span class="kpi-label !text-[11px] !tracking-[0.12em]">Under investigation</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value !text-4xl">{{ tracking }}</div>
+      <div class="kpi-foot !mt-4"><span>Active tracking</span><span class="kpi-tag !rounded-full !bg-amber-100 !px-2.5 !py-1 !text-amber-700">Field work</span></div>
+    </div>
+  </section>
+
+  <section class="registry-card !rounded-2xl !border-slate-200 !shadow-[0_18px_55px_-28px_rgba(15,23,42,.45)]">
+    <div class="registry-toolbar !px-5 !py-5 sm:!px-6">
+      <div class="registry-title-block">
+        <h3 class="!text-xl !font-extrabold !tracking-tight">Mobile theft records</h3>
+        <p class="!mt-1">Search by Request ID or IMEI, then filter by district or recovery status</p>
+      </div>
+      <form method="get" action="{% url 'dashboard' %}" class="registry-controls !gap-3" role="search">
+        <label class="sr-only" for="dashboard-search">Search Request ID or IMEI</label>
+        <div class="search-box">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="dashboard-search" class="search-input !rounded-xl !border-slate-300 !py-3 !pl-10" type="search" name="q" value="{{ q }}" placeholder="Request ID or IMEI">
+        </div>
+        <div class="relative min-w-[210px] flex-1">
+          <label class="sr-only" for="dashboard-district-search">Search and filter by district</label>
+          <input
+            id="dashboard-district-search"
+            class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-16 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            type="text"
+            value=""
+            placeholder="All districts"
+            autocomplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="dashboard-district-list"
+            aria-expanded="false"
+          >
+          <input id="dashboard-district" type="hidden" name="district" value="{{ district_filter }}">
+          <button id="dashboard-district-clear" class="absolute inset-y-0 right-8 hidden items-center justify-center px-1.5 text-slate-400 hover:text-slate-700" type="button" aria-label="Reset district filter" tabindex="-1">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <button id="dashboard-district-toggle" class="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-slate-500 hover:text-slate-800" type="button" aria-label="Show district options" tabindex="-1">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="dashboard-district-list" class="absolute left-0 right-0 top-full z-50 mt-2 hidden max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-[0_18px_45px_-18px_rgba(15,23,42,.45)]" role="listbox">
+            <button id="dashboard-district-all" class="district-option flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800" type="button" role="option" data-district-value="" aria-selected="{% if not district_filter %}true{% else %}false{% endif %}">All districts</button>
+            <button id="dashboard-district-mapped" class="district-option flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800" type="button" role="option" data-district-value="mapped" aria-selected="{% if district_filter == 'mapped' %}true{% else %}false{% endif %}">Mapped</button>
+            <button id="dashboard-district-unmapped" class="district-option flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800" type="button" role="option" data-district-value="unmapped" aria-selected="{% if district_filter == 'unmapped' %}true{% else %}false{% endif %}">Unmapped</button>
+            {% for district_id, district_label in district_options %}
+              <button id="dashboard-district-{{ district_id }}" class="district-option flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800" type="button" role="option" data-district-value="{{ district_id }}" aria-selected="{% if district_filter == district_id %}true{% else %}false{% endif %}">{{ district_label }}</button>
+            {% endfor %}
+          </div>
+        </div>
+        <label class="sr-only" for="dashboard-status">Filter by recovery status</label>
+        <select id="dashboard-status" name="status" class="filter-select !min-h-[46px] !rounded-xl !border-slate-300 !bg-white !px-3 !text-sm !text-slate-700 focus:!border-blue-600 focus:!ring-4 focus:!ring-blue-100">
+          <option value="">All statuses</option>
+          <option value="RECOVERED" {% if status_filter == "RECOVERED" %}selected{% endif %}>Recovered</option>
+          <option value="NOT_RECOVERED" {% if status_filter == "NOT_RECOVERED" %}selected{% endif %}>Not recovered</option>
+          <option value="UNDER_INVESTIGATION" {% if status_filter == "UNDER_INVESTIGATION" %}selected{% endif %}>Under investigation</option>
+        </select>
+        <button class="rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-100" type="submit">Search</button>
+        {% if q or district_filter or status_filter %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" href="{% url 'dashboard' %}">Clear</a>{% endif %}
+      </form>
+    </div>
+
+    <div class="table-responsive registry-table-wrap !overflow-x-auto">
+      <table class="table !w-full align-middle">
+        <thead>
+          <tr>
+            <th>Request ID</th>
+            <th>IMEI</th>
+            <th>Device</th>
+            <th>District</th>
+            <th class="!text-right">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recent %}
+            <tr class="transition-colors hover:bg-slate-50/90">
+              <td><a class="font-semibold text-blue-700 hover:underline" href="{% url 'record_detail' r.pk %}">{{ r.request_id }}</a></td>
+              <td class="font-mono text-xs text-slate-600">{{ r.imei|slice:":4" }}••••••</td>
+              <td class="text-slate-800">{{ r.brand }} {{ r.model }}</td>
+              <td>
+                {% if r.district %}
+                  <span class="text-slate-700">{{ r.district }}</span>
+                {% else %}
+                  <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">Unmapped</span>
+                {% endif %}
+              </td>
+              <td class="!text-right"><span class="status-badge status-{{ r.recovery_status|lower }}">{{ r.get_recovery_status_display }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="muted !py-10 !text-center">{% if q or district_filter or status_filter %}No records match your current search and filters.{% else %}No records yet. Upload an Excel file to begin.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-4 flex flex-col gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <small class="muted inline-flex w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{{ recent.paginator.count }} matching record{{ recent.paginator.count|pluralize }} · Page {{ recent.number }} of {{ recent.paginator.num_pages }}</small>
+      {% if recent.paginator.num_pages > 1 %}
+        <nav class="overflow-x-auto pb-1" aria-label="Record pages">
+          <ul class="flex min-w-max items-center gap-2">
+            {% if recent.has_previous %}
+              <li><a class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200" href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ recent.previous_page_number }}" aria-label="Previous page">Previous</a></li>
+            {% endif %}
+            {% for page_number in page_range %}
+              {% if page_number == recent.paginator.ELLIPSIS %}
+                <li><span class="inline-flex h-9 min-w-9 items-center justify-center px-2 text-sm font-semibold text-slate-400" aria-hidden="true">{{ page_number }}</span></li>
+              {% elif page_number == recent.number %}
+                <li><span class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-slate-950 px-3 text-sm font-bold text-white shadow-md ring-2 ring-slate-950/10" aria-current="page">{{ page_number }}</span></li>
+              {% else %}
+                <li><a class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200" href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_number }}" aria-label="Page {{ page_number }}">{{ page_number }}</a></li>
+              {% endif %}
+            {% endfor %}
+            {% if recent.has_next %}
+              <li><a class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200" href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ recent.next_page_number }}" aria-label="Next page">Next</a></li>
+            {% endif %}
+          </ul>
+        </nav>
+      {% endif %}
+    </div>
+  </section>
+</main>
+
+<script>
+  (() => {
+    const searchInput = document.getElementById("dashboard-district-search");
+    const hiddenInput = document.getElementById("dashboard-district");
+    const listbox = document.getElementById("dashboard-district-list");
+    const toggle = document.getElementById("dashboard-district-toggle");
+    const clearBtn = document.getElementById("dashboard-district-clear");
+    const form = searchInput?.closest("form");
+    if (!searchInput || !hiddenInput || !listbox || !form) return;
+
+    const options = Array.from(listbox.querySelectorAll("[role='option']"));
+    let highlightedOption = null;
+
+    const visibleOptions = () => options.filter((option) => !option.hidden);
+
+    const matchingOptions = (query) => {
+      const normalizedQuery = query.trim().toLowerCase();
+      return options.filter((option) =>
+        option.textContent.toLowerCase().includes(normalizedQuery)
+      );
+    };
+
+    const updateClearButton = () => {
+      if (!clearBtn) return;
+      if (searchInput.value.trim().length > 0) {
+        clearBtn.classList.remove("hidden");
+        clearBtn.classList.add("flex");
+      } else {
+        clearBtn.classList.add("hidden");
+        clearBtn.classList.remove("flex");
+      }
+    };
+
+    const setHighlighted = (option) => {
+      if (highlightedOption) {
+        highlightedOption.classList.remove("bg-blue-50", "text-blue-800", "font-semibold");
+      }
+      highlightedOption = option;
+      if (highlightedOption) {
+        highlightedOption.classList.add("bg-blue-50", "text-blue-800", "font-semibold");
+        searchInput.setAttribute("aria-activedescendant", highlightedOption.id);
+        highlightedOption.scrollIntoView({ block: "nearest" });
+      } else {
+        searchInput.removeAttribute("aria-activedescendant");
+      }
+    };
+
+    const closeList = () => {
+      listbox.classList.add("hidden");
+      searchInput.setAttribute("aria-expanded", "false");
+      setHighlighted(null);
+    };
+
+    const filterOptions = (query = "") => {
+      const normalizedQuery = query.trim().toLowerCase();
+      options.forEach((option) => {
+        const matches = option.textContent.toLowerCase().includes(normalizedQuery);
+        option.hidden = !matches;
+        option.style.display = matches ? "" : "none";
+      });
+      const currentSelected = options.find((opt) => opt.getAttribute("aria-selected") === "true" && !opt.hidden);
+      setHighlighted(currentSelected || null);
+    };
+
+    const openList = () => {
+      filterOptions(searchInput.value);
+      listbox.classList.remove("hidden");
+      searchInput.setAttribute("aria-expanded", "true");
+    };
+
+    const selectOption = (option, close = true) => {
+      hiddenInput.value = option.dataset.districtValue;
+      searchInput.value = option.dataset.districtValue ? option.textContent.trim() : "";
+      searchInput.setCustomValidity("");
+      options.forEach((item) => item.setAttribute("aria-selected", "false"));
+      option.setAttribute("aria-selected", "true");
+      updateClearButton();
+      if (close) closeList();
+    };
+
+    const syncSelectedOption = () => {
+      const selected = options.find(
+        (option) => option.dataset.districtValue === hiddenInput.value
+      );
+      if (selected) {
+        selectOption(selected, false);
+      } else {
+        hiddenInput.value = "";
+        searchInput.value = "";
+        updateClearButton();
+      }
+    };
+
+    searchInput.addEventListener("focus", openList);
+    searchInput.addEventListener("input", () => {
+      hiddenInput.value = "";
+      searchInput.setCustomValidity("");
+      options.forEach((option) => option.setAttribute("aria-selected", "false"));
+      updateClearButton();
+      openList();
+      const exactOption = options.find(
+        (option) =>
+          option.textContent.trim().toLowerCase() === searchInput.value.trim().toLowerCase()
+      );
+      if (exactOption) selectOption(exactOption);
+    });
+
+    searchInput.addEventListener("keydown", (event) => {
+      const currentOptions = visibleOptions();
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        openList();
+        const currentIndex = highlightedOption ? currentOptions.indexOf(highlightedOption) : -1;
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        const nextIndex = currentIndex < 0
+          ? (direction === 1 ? 0 : currentOptions.length - 1)
+          : (currentIndex + direction + currentOptions.length) % currentOptions.length;
+        setHighlighted(currentOptions[nextIndex] || null);
+      } else if (event.key === "Enter" && highlightedOption) {
+        event.preventDefault();
+        selectOption(highlightedOption);
+      } else if (event.key === "Escape") {
+        closeList();
+      }
+    });
+
+    options.forEach((option) => {
+      option.addEventListener("mousedown", (event) => event.preventDefault());
+      option.addEventListener("click", () => selectOption(option));
+    });
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        const allOption = options[0];
+        if (allOption) selectOption(allOption, false);
+        searchInput.focus();
+        openList();
+      });
+    }
+
+    toggle.addEventListener("click", () => {
+      if (listbox.classList.contains("hidden")) {
+        searchInput.focus();
+        openList();
+      } else {
+        closeList();
+      }
+    });
+
+    document.addEventListener("mousedown", (event) => {
+      if (!searchInput.parentElement.contains(event.target)) closeList();
+    });
+
+    form.addEventListener("submit", (event) => {
+      const typedValue = searchInput.value.trim();
+      if (!typedValue) {
+        hiddenInput.value = "";
+        return;
+      }
+      const exactOption = options.find(
+        (option) => option.textContent.trim().toLowerCase() === typedValue.toLowerCase()
+      );
+      const matches = matchingOptions(typedValue);
+      if (!exactOption && matches.length !== 1) {
+        event.preventDefault();
+        searchInput.setCustomValidity(
+          matches.length > 1
+            ? "Select a district from the list."
+            : "No district matches your search."
+        );
+        searchInput.reportValidity();
+        openList();
+      } else {
+        selectOption(exactOption || matches[0], false);
+      }
+    });
+
+    syncSelectedOption();
+  })();
+
+  (() => {
+    const svg = document.getElementById("odisha-map");
+    const loading = document.getElementById("odisha-map-loading");
+    const tooltip = document.getElementById("odisha-map-tooltip");
+    const mapWrap = document.getElementById("odisha-map-wrap");
+    const pendingDataNode = document.getElementById("odisha-pending-data");
+    if (!svg || !loading || !mapWrap || !pendingDataNode) return;
+
+    const pendingRows = JSON.parse(pendingDataNode.textContent);
+    const normalizeName = (value) => {
+      const cleaned = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+      const aliases = {
+        angul: "angul", anugul: "angul",
+        baleshwar: "balasore", balasore: "balasore", baudh: "boudh", boudh: "boudh",
+        debagarh: "deogarh", deogarh: "deogarh", jagatsinghapur: "jagatsinghpur",
+        jagatsinghpur: "jagatsinghpur", jajapur: "jajpur", jajpur: "jajpur",
+        kendujhar: "kendujhar", keonjhar: "kendujhar", nabarangapur: "nabarangpur",
+        nabarangpur: "nabarangpur", sonepur: "subarnapur", subarnapur: "subarnapur"
+      };
+      return aliases[cleaned] || cleaned;
+    };
+    const pendingByDistrict = new Map(
+      pendingRows.map((row) => [normalizeName(row.district__district_name), row])
+    );
+    const numberFormat = new Intl.NumberFormat();
+    const NS = "http://www.w3.org/2000/svg";
+
+    const showDistrict = (districtName, row, path) => {
+      document.getElementById("odisha-selected-heading").textContent = districtName;
+      document.getElementById("odisha-selected-state").textContent = row?.district__state_name || "Odisha";
+      document.getElementById("odisha-selected-count").textContent = numberFormat.format(row?.pending || 0);
+      const viewLink = document.getElementById("odisha-view-pending");
+      const selectedPanel = document.getElementById("odisha-selected-panel");
+      if (row) {
+        viewLink.href = `?district=${encodeURIComponent(row.district_id)}&status=NOT_RECOVERED`;
+        viewLink.classList.remove("pointer-events-none", "opacity-50");
+        viewLink.setAttribute("aria-disabled", "false");
+        viewLink.innerHTML = 'View pending records <span aria-hidden="true">→</span>';
+      } else {
+        viewLink.href = "#odisha-map-heading";
+        viewLink.classList.add("pointer-events-none", "opacity-50");
+        viewLink.setAttribute("aria-disabled", "true");
+        viewLink.textContent = "No records in this district";
+      }
+      svg.querySelectorAll(".odisha-district.is-selected").forEach((item) => item.classList.remove("is-selected"));
+      if (path) path.classList.add("is-selected");
+      selectedPanel.classList.add("border-blue-300", "ring-4", "ring-blue-100");
+      selectedPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    const setTooltip = (event, name, count) => {
+      if (!tooltip) return;
+      tooltip.replaceChildren();
+      const districtLabel = document.createElement("strong");
+      districtLabel.textContent = name;
+      const pendingLabel = document.createElement("span");
+      pendingLabel.className = "ml-2 text-rose-200";
+      pendingLabel.textContent = `${numberFormat.format(count)} pending`;
+      tooltip.append(districtLabel, pendingLabel);
+      tooltip.classList.remove("hidden");
+      const bounds = mapWrap.getBoundingClientRect();
+      tooltip.style.left = `${Math.min(event.clientX - bounds.left + 14, bounds.width - tooltip.offsetWidth - 8)}px`;
+      tooltip.style.top = `${Math.max(8, event.clientY - bounds.top - tooltip.offsetHeight - 10)}px`;
+    };
+
+    const coordinatesFrom = (geometry) => {
+      if (geometry.type === "Polygon") return geometry.coordinates.flat();
+      if (geometry.type === "MultiPolygon") return geometry.coordinates.flat(2);
+      return [];
+    };
+
+    fetch("{% static 'odisha-districts.geojson' %}")
+      .then((response) => {
+        if (!response.ok) throw new Error("District boundaries could not be loaded");
+        return response.json();
+      })
+      .then((geojson) => {
+        const features = geojson.features || [];
+        const allCoordinates = features.flatMap((feature) => coordinatesFrom(feature.geometry));
+        const longitudes = allCoordinates.map(([longitude]) => longitude);
+        const latitudes = allCoordinates.map(([, latitude]) => latitude);
+        const bounds = {
+          west: Math.min(...longitudes), east: Math.max(...longitudes),
+          south: Math.min(...latitudes), north: Math.max(...latitudes)
+        };
+        const width = 760, height = 650, padding = 22;
+        const scale = Math.min(
+          (width - padding * 2) / (bounds.east - bounds.west),
+          (height - padding * 2) / (bounds.north - bounds.south)
+        );
+        const mapWidth = (bounds.east - bounds.west) * scale;
+        const mapHeight = (bounds.north - bounds.south) * scale;
+        const offsetX = (width - mapWidth) / 2;
+        const offsetY = (height - mapHeight) / 2;
+        const project = ([longitude, latitude]) => [
+          offsetX + (longitude - bounds.west) * scale,
+          offsetY + (bounds.north - latitude) * scale
+        ];
+        const maxPending = Math.max(1, ...pendingRows.map((row) => row.pending));
+        const mapStyles = document.createElementNS(NS, "style");
+        mapStyles.textContent = ".odisha-district{stroke:#fff;stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:pointer;transition:filter .15s ease,stroke .15s ease}.odisha-district:hover,.odisha-district:focus{filter:brightness(.9);stroke:#0f172a;stroke-width:2.5px;outline:none}.odisha-district.is-selected{stroke:#0f172a;stroke-width:3px;filter:drop-shadow(0 2px 2px rgb(15 23 42 / 35%))}";
+        svg.appendChild(mapStyles);
+        const colorFor = (count) => {
+          if (!count) return "#dbeafe";
+          const intensity = count / maxPending;
+          if (intensity > 0.75) return "#fb7185";
+          if (intensity > 0.45) return "#fda4af";
+          if (intensity > 0.2) return "#fecdd3";
+          return "#ffe4e6";
+        };
+        const pathFor = (geometry) => {
+          const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+          return polygons.flatMap((polygon) => polygon.map((ring) => {
+            const points = ring.map(project);
+            return points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(2)},${y.toFixed(2)}`).join(" ") + " Z";
+          })).join(" ");
+        };
+        const ringCenter = (ring) => {
+          const points = ring.map(project);
+          let areaTwice = 0, centerX = 0, centerY = 0;
+          for (let index = 0; index < points.length - 1; index += 1) {
+            const [x1, y1] = points[index], [x2, y2] = points[index + 1];
+            const cross = x1 * y2 - x2 * y1;
+            areaTwice += cross;
+            centerX += (x1 + x2) * cross;
+            centerY += (y1 + y2) * cross;
+          }
+          if (Math.abs(areaTwice) < 0.001) {
+            return [
+              points.reduce((sum, point) => sum + point[0], 0) / points.length,
+              points.reduce((sum, point) => sum + point[1], 0) / points.length
+            ];
+          }
+          return [centerX / (3 * areaTwice), centerY / (3 * areaTwice)];
+        };
+        const areaTwice = (ring) => {
+          const points = ring.map(project);
+          return points.slice(0, -1).reduce((area, [x1, y1], index) => {
+            const [x2, y2] = points[index + 1];
+            return area + x1 * y2 - x2 * y1;
+          }, 0);
+        };
+        const districtLabels = [];
+
+        features.forEach((feature) => {
+          const districtName = feature.properties.Dist_Name || "District";
+          const row = pendingByDistrict.get(normalizeName(districtName));
+          const path = document.createElementNS(NS, "path");
+          path.setAttribute("d", pathFor(feature.geometry));
+          path.setAttribute("class", "odisha-district");
+          path.setAttribute("fill", colorFor(row?.pending || 0));
+          path.setAttribute("tabindex", "0");
+          path.setAttribute("role", "button");
+          path.setAttribute("aria-label", `${districtName}: ${numberFormat.format(row?.pending || 0)} pending records`);
+          path.dataset.districtName = districtName;
+          path.dataset.pending = row?.pending || 0;
+          path.appendChild(document.createElementNS(NS, "title")).textContent = `${districtName} · ${numberFormat.format(row?.pending || 0)} pending`;
+          path.addEventListener("pointerenter", (event) => setTooltip(event, districtName, row?.pending || 0));
+          path.addEventListener("pointermove", (event) => setTooltip(event, districtName, row?.pending || 0));
+          path.addEventListener("pointerleave", () => tooltip?.classList.add("hidden"));
+          path.addEventListener("focus", (event) => setTooltip(event, districtName, row?.pending || 0));
+          path.addEventListener("blur", () => tooltip?.classList.add("hidden"));
+          path.addEventListener("click", () => showDistrict(districtName, row, path));
+          path.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              showDistrict(districtName, row, path);
+            }
+          });
+          svg.appendChild(path);
+
+          const polygons = feature.geometry.type === "Polygon" ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+          const outerRing = polygons.map((polygon) => polygon[0]).sort((a, b) => Math.abs(areaTwice(b)) - Math.abs(areaTwice(a)))[0];
+          if (outerRing) districtLabels.push({ name: districtName, count: row?.pending || 0, center: ringCenter(outerRing) });
+        });
+
+        districtLabels.forEach(({ name, count, center: [x, y] }) => {
+          const labelWidth = Math.min(112, Math.max(58, name.length * 5.1 + 12));
+          const group = document.createElementNS(NS, "g");
+          group.setAttribute("class", "odisha-district-label");
+          group.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+          group.setAttribute("aria-hidden", "true");
+          group.setAttribute("pointer-events", "none");
+          const plate = document.createElementNS(NS, "rect");
+          plate.setAttribute("x", String(-labelWidth / 2));
+          plate.setAttribute("y", "-14");
+          plate.setAttribute("width", String(labelWidth));
+          plate.setAttribute("height", "29");
+          plate.setAttribute("rx", "6");
+          plate.setAttribute("fill", "#ffffff");
+          plate.setAttribute("fill-opacity", ".88");
+          const nameText = document.createElementNS(NS, "text");
+          nameText.setAttribute("text-anchor", "middle");
+          nameText.setAttribute("y", "-3");
+          nameText.setAttribute("font-size", "8");
+          nameText.setAttribute("font-weight", "700");
+          nameText.setAttribute("fill", "#334155");
+          nameText.setAttribute("textLength", String(labelWidth - 8));
+          nameText.setAttribute("lengthAdjust", "spacingAndGlyphs");
+          nameText.textContent = name;
+          const countText = document.createElementNS(NS, "text");
+          countText.setAttribute("text-anchor", "middle");
+          countText.setAttribute("y", "9");
+          countText.setAttribute("font-size", "10");
+          countText.setAttribute("font-weight", "800");
+          countText.setAttribute("fill", "#be123c");
+          countText.textContent = `${numberFormat.format(count)} pending`;
+          group.append(plate, nameText, countText);
+          svg.appendChild(group);
+        });
+        loading.classList.add("hidden");
+        document.getElementById("odisha-map-message").textContent = "Counts are limited to records assigned to your account.";
+      })
+      .catch(() => {
+        loading.textContent = "The district map could not load. Refresh the page to try again.";
+        loading.classList.remove("hidden");
+      });
+  })();
+</script>
+{% endblock %}

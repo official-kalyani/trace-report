@@ -1,0 +1,124 @@
+{% extends "core/base.html" %}
+{% block content %}
+<main>
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <small class="font-bold uppercase tracking-widest text-blue-700">CASE DETAILS</small>
+      <h2 class="font-display text-3xl font-extrabold tracking-tight">Record {{ record.request_id }}</h2>
+    </div>
+    <a href="{% url 'records' %}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Back to records</a>
+  </div>
+
+  <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_-28px_rgba(15,23,42,.55)]">
+    <div class="border-b border-slate-200 bg-gradient-to-r from-slate-950 via-blue-950 to-blue-900 px-5 py-5 text-white sm:px-7">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[0.22em] text-blue-200">Mobile theft record</p>
+          <p class="mt-1 text-xl font-extrabold tracking-tight">{{ record.request_id }}</p>
+        </div>
+        <span class="inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold {% if record.recovery_status == 'RECOVERED' %}bg-emerald-400/20 text-emerald-100 ring-1 ring-emerald-300/30{% else %}bg-amber-400/20 text-amber-100 ring-1 ring-amber-300/30{% endif %}">
+          <span class="h-2 w-2 rounded-full {% if record.recovery_status == 'RECOVERED' %}bg-emerald-300{% else %}bg-amber-300{% endif %}"></span>
+          {{ record.get_recovery_status_display }}
+        </span>
+      </div>
+    </div>
+
+    <div class="p-5 sm:p-7">
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Request ID</p>
+          <p class="mt-2 break-all text-base font-bold text-slate-950">{{ record.request_id }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">IMEI</p>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <p class="break-all text-base font-bold text-slate-950">{{ record.imei }}</p>
+            {% if not record.imei_valid %}<span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">Needs verification</span>{% endif %}
+          </div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">User using this phone</p>
+          <p class="mt-2 text-base font-bold text-slate-950">{{ record.complainant_name|default:"—" }}</p>
+          <p class="mt-1 text-xs leading-5 text-slate-500">Name from the source report; this person's connection to the phone is unverified.</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Contact</p>
+          <p class="mt-2 text-base font-bold text-slate-950">{{ record.reporting_number|default:"—" }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Device</p>
+          <p class="mt-2 text-base font-bold text-slate-950">{{ record.brand }} {{ record.model }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">PIN</p>
+          <p class="mt-2 text-base font-bold text-slate-950">{{ record.pin_code|default:"—" }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">District</p>
+          <p class="mt-2 text-base font-bold text-slate-950">{{ record.district|default:"Unmapped" }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Recovery date</p>
+          <p class="mt-2 text-base font-bold text-slate-950">{{ record.recovery_date|default:"Not recorded" }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 md:col-span-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Address</p>
+          <p class="mt-2 leading-6 text-slate-800">{{ record.address|default:"—" }}</p>
+        </div>
+        {% if record.recovery_remarks %}
+          <div class="rounded-xl border border-blue-100 bg-blue-50 p-4 md:col-span-2">
+            <p class="text-xs font-bold uppercase tracking-wider text-blue-700">Recovery remarks</p>
+            <p class="mt-2 leading-6 text-slate-800">{{ record.recovery_remarks }}</p>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if can_report_recovery %}
+        {% if record.recovery_status == "RECOVERED" %}
+          <div class="mt-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 font-semibold text-emerald-800">
+            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">✓</span>
+            This device has been marked as recovered.
+          </div>
+        {% else %}
+          <form method="post" action="{% url 'mark_record_recovered' record.pk %}" class="recovery-report mt-6 rounded-2xl border border-blue-100 bg-blue-50/60 p-5">
+            {% csrf_token %}
+            <div class="mb-4">
+              <h3 class="text-lg font-extrabold text-slate-950">Report recovery</h3>
+              <p class="mt-1 text-sm text-slate-500">Add the recovery date and any relevant remarks.</p>
+            </div>
+            <div class="grid gap-4 md:grid-cols-12">
+              <div class="md:col-span-4">
+                {{ recovery_form.recovery_date.label_tag }}
+                {{ recovery_form.recovery_date }}
+                <div class="form-text">{{ recovery_form.recovery_date.help_text }}</div>
+              </div>
+              <div class="md:col-span-8">
+                {{ recovery_form.remarks.label_tag }}
+                {{ recovery_form.remarks }}
+              </div>
+              <div class="md:col-span-12">
+                <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-100">Mark as recovered</button>
+              </div>
+            </div>
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card mt-5 p-4 sm:p-6">
+    <h3 class="text-lg font-bold">Recovery history</h3>
+    {% for item in history %}
+      <article class="border-b border-slate-100 py-3">
+        <strong>{{ item.get_new_status_display|default:item.new_status }}</strong>
+        · {{ item.created_at }}
+        {% if item.updated_by %} · {{ item.updated_by.username }}{% endif %}
+        {% if item.recovery_date %}<div>Recovery date: {{ item.recovery_date }}</div>{% endif %}
+        {% if item.remarks %}<p class="mb-1">{{ item.remarks }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <p class="muted">No recovery updates recorded.</p>
+    {% endfor %}
+  </section>
+</main>
+{% endblock %}

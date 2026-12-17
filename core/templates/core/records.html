@@ -1,0 +1,96 @@
+{% extends "core/base.html" %}
+{% block content %}
+<main class="dashboard-main !px-4 !py-8 sm:!px-6 lg:!px-8">
+  <div class="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+    <div class="max-w-2xl">
+      <div class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Case registry</div>
+      <h2 class="font-display text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Mobile Theft Records</h2>
+      <p class="mt-2 text-sm leading-6 text-slate-500">Search, review, and manage the mobile theft records visible to your account.</p>
+    </div>
+    <form method="get" action="{% url 'records' %}" class="dashboard-search !w-full sm:!w-[min(100%,720px)]" role="search">
+      <label class="sr-only" for="records-search">Search Request ID, IMEI, name or PIN code</label>
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <div class="relative min-w-0 flex-1">
+          <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="records-search" class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 shadow-sm outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100" type="search" name="q" value="{{ q }}" placeholder="Request ID, IMEI, name or PIN">
+        </div>
+        <button class="rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-100" type="submit">Search</button>
+        {% if q %}<a class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-50" href="{% url 'records' %}">Clear</a>{% endif %}
+      </div>
+    </form>
+  </div>
+
+  <section class="card !overflow-hidden !rounded-2xl !border-slate-200 !shadow-[0_18px_55px_-28px_rgba(15,23,42,.45)]">
+    <div class="flex flex-col gap-4 border-b border-slate-100 bg-gradient-to-r from-white to-blue-50/40 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div>
+        <h5 class="text-xl font-extrabold tracking-tight text-slate-950">Record registry</h5>
+        <p class="mt-1 text-sm text-slate-500">A complete view of the cases available to you.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <small class="inline-flex rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{{ records.paginator.count }} record{{ records.paginator.count|pluralize }} · Page {{ records.number }} of {{ records.paginator.num_pages }}</small>
+        {% if can_delete_records %}
+          <a class="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-50" href="{% url 'delete_all_records' %}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>
+            Delete all records and uploads
+          </a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="table-responsive !overflow-x-auto">
+      <table class="table !w-full">
+        <thead>
+          <tr><th>Request ID</th><th>IMEI</th><th>User using this phone</th><th>Device</th><th>PIN</th><th>District</th><th>Status</th>{% if can_delete_records %}<th>Actions</th>{% endif %}</tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+            <tr>
+              <td><a href="{% url 'record_detail' r.pk %}">{{ r.request_id }}</a></td>
+              <td>{{ r.imei }}</td>
+              <td>{{ r.complainant_name }}</td>
+              <td>{{ r.brand }} {{ r.model }}</td>
+              <td>{{ r.pin_code }}</td>
+              <td>{{ r.district|default:"Unmapped" }}</td>
+              <td><span class="status-badge status-{{ r.recovery_status|lower }}">{{ r.get_recovery_status_display }}</span></td>
+              {% if can_delete_records %}
+                <td><a class="inline-flex rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50" href="{% url 'delete_record' r.pk %}">Delete</a></td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="{% if can_delete_records %}8{% else %}7{% endif %}" class="!py-14 text-center">
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </div>
+                <p class="mt-4 font-semibold text-slate-700">{% if q %}No records match your search{% else %}No records found{% endif %}</p>
+                <p class="mt-1 text-sm text-slate-500">{% if q %}Try a different Request ID, IMEI, name, or PIN.{% else %}Records will appear here when they are available.{% endif %}</p>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if records.paginator.num_pages > 1 %}
+      <nav class="overflow-x-auto border-t border-slate-100 px-5 py-4 sm:px-6" aria-label="Record pages">
+        <ul class="flex min-w-max items-center justify-center gap-2">
+          {% if records.has_previous %}
+            <li><a class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200" href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ records.previous_page_number }}" aria-label="Previous page">Previous</a></li>
+          {% endif %}
+          {% for page_number in page_range %}
+            {% if page_number == records.paginator.ELLIPSIS %}
+              <li><span class="inline-flex h-9 min-w-9 items-center justify-center px-2 text-sm font-semibold text-slate-400" aria-hidden="true">{{ page_number }}</span></li>
+            {% elif page_number == records.number %}
+              <li><span class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-slate-950 px-3 text-sm font-bold text-white shadow-md ring-2 ring-slate-950/10" aria-current="page">{{ page_number }}</span></li>
+            {% else %}
+              <li><a class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200" href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page_number }}" aria-label="Page {{ page_number }}">{{ page_number }}</a></li>
+            {% endif %}
+          {% endfor %}
+          {% if records.has_next %}
+            <li><a class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200" href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ records.next_page_number }}" aria-label="Next page">Next</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

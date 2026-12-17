@@ -1,0 +1,97 @@
+{% extends "core/base.html" %}
+{% block content %}
+<main class="relative isolate min-h-[calc(100vh-4rem)] overflow-hidden bg-slate-100 px-5 py-10 sm:px-8 lg:px-12">
+  <div class="absolute inset-0 -z-10 opacity-40" aria-hidden="true" style="background-image: linear-gradient(rgba(30,64,175,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(30,64,175,.08) 1px, transparent 1px); background-size: 38px 38px;"></div>
+  <div class="absolute -left-24 top-24 -z-10 h-72 w-72 rounded-full bg-blue-500/15 blur-3xl" aria-hidden="true"></div>
+  <div class="absolute -right-24 bottom-16 -z-10 h-80 w-80 rounded-full bg-amber-400/15 blur-3xl" aria-hidden="true"></div>
+
+  <div class="mx-auto w-full max-w-5xl">
+    <section class="relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-blue-950 to-slate-900 px-6 py-8 text-white shadow-[0_24px_70px_-35px_rgba(15,23,42,.65)] sm:px-8">
+      <div class="absolute inset-0 opacity-20" aria-hidden="true" style="background-image: linear-gradient(rgba(56,189,248,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,.18) 1px, transparent 1px); background-size: 34px 34px;"></div>
+      <div class="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div class="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-amber-300">Account updates</div>
+          <h1 class="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Notifications</h1>
+          <p class="mt-2 max-w-xl text-sm leading-6 text-slate-300">Latest operational updates and important account activity.</p>
+        </div>
+        <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-sky-400/30 bg-white/10 shadow-lg backdrop-blur-sm">
+          <svg class="h-8 w-8 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+            <path d="M10 21h4"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_70px_-35px_rgba(15,23,42,.45)]" aria-labelledby="notification-list-heading">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-5 sm:px-7">
+        <div>
+          <h2 id="notification-list-heading" class="font-display text-xl font-extrabold text-slate-950">Recent activity</h2>
+          <p class="mt-1 text-sm text-slate-500">Your latest notifications appear here.</p>
+        </div>
+        {% if unread_notification_count %}
+          <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+            {{ unread_notification_count }} unread
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="divide-y divide-slate-100">
+        {% for item in notifications %}
+          <article class="group relative px-5 py-5 transition hover:bg-slate-50 sm:px-7">
+            {% if not item.is_read %}
+              <span class="absolute inset-y-5 left-0 w-1 rounded-r-full bg-blue-600" aria-hidden="true"></span>
+            {% endif %}
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div class="flex min-w-0 gap-4">
+                <div class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {% if item.is_read %}bg-slate-100 text-slate-500{% else %}bg-blue-50 text-blue-700{% endif %}">
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+                    <path d="M10 21h4"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="{% if item.is_read %}font-medium text-slate-600{% else %}font-semibold text-slate-950{% endif %}">{{ item.message }}</p>
+                  <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"d M Y, h:i A" }}</time>
+                    <span aria-hidden="true">·</span>
+                    {% if item.is_read %}
+                      <span class="inline-flex items-center gap-1 font-medium text-slate-500">
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>
+                        Read
+                      </span>
+                    {% else %}
+                      <span class="font-bold text-blue-700">Unread</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+
+              {% if not item.is_read %}
+                <form method="post" action="{% url 'mark_notification_read' item.pk %}" class="shrink-0">
+                  {% csrf_token %}
+                  <button class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100" type="submit">
+                    Mark read
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </article>
+        {% empty %}
+          <div class="px-6 py-16 text-center">
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+              <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+                <path d="M10 21h4"/>
+              </svg>
+            </div>
+            <h3 class="mt-5 font-display text-lg font-extrabold text-slate-900">No notifications yet</h3>
+            <p class="mt-2 text-sm text-slate-500">New account updates will appear here.</p>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</main>
+{% endblock %}

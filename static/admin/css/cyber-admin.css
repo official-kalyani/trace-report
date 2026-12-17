@@ -1,0 +1,478 @@
+:root {
+  color-scheme: light;
+  --primary: #0a1632;
+  --secondary: #112247;
+  --accent: #f59e0b;
+  --primary-fg: #fff;
+  --body-fg: #0f172a;
+  --body-bg: #eef2f7;
+  --header-color: #fff;
+  --header-branding-color: #fff;
+  --header-bg: #0a1632;
+  --header-link-color: #fff;
+  --breadcrumbs-fg: #cbd5e1;
+  --breadcrumbs-link-fg: #fff;
+  --breadcrumbs-bg: #112247;
+  --link-fg: #2563eb;
+  --link-hover-color: #0a1632;
+  --hairline-color: #e2e8f0;
+  --border-color: #cbd5e1;
+  --darkened-bg: #f1f5f9;
+  --selected-bg: #eff6ff;
+  --selected-row: #eff6ff;
+  --button-fg: #fff;
+  --button-bg: #0a1632;
+  --button-hover-bg: #112247;
+  --default-button-bg: #0a1632;
+  --default-button-hover-bg: #112247;
+  --close-button-bg: #475569;
+  --close-button-hover-bg: #334155;
+  --object-tools-fg: #fff;
+  --object-tools-bg: #112247;
+  --object-tools-hover-bg: #1a3266;
+  --message-success-bg: #ecfdf5;
+  --message-warning-bg: #fffbeb;
+  --message-error-bg: #fef2f2;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--body-bg);
+  background-image: radial-gradient(#cbd5e1 0.75px, transparent 0.75px);
+  background-size: 20px 20px;
+  color: var(--body-fg);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+
+a:link,
+a:visited {
+  color: var(--link-fg);
+}
+
+a:hover,
+a:focus {
+  color: var(--link-hover-color);
+}
+
+#header {
+  box-sizing: border-box;
+  display: flex;
+  min-height: 88px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px clamp(16px, 3vw, 40px);
+  border-bottom: 3px solid #d97706;
+  background: linear-gradient(135deg, #0a1632, #112247);
+  box-shadow: 0 4px 12px rgb(6 14 32 / 20%);
+  color: #fff;
+}
+
+#branding {
+  float: none;
+  min-width: 0;
+  margin: 0;
+}
+
+#branding h1,
+#branding h1 a {
+  margin: 0;
+}
+
+.cyber-admin-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: #fff !important;
+  text-decoration: none;
+}
+
+.cyber-admin-brand__logo {
+  display: block;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid rgb(251 191 36 / 70%);
+  border-radius: 13px;
+  background: #fff;
+  object-fit: contain;
+  box-shadow: 0 5px 16px rgb(0 0 0 / 22%);
+}
+
+.cyber-admin-brand__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.2;
+}
+
+.cyber-admin-brand__eyebrow {
+  color: #fcd34d;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.cyber-admin-brand__title {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+#user-tools {
+  float: none;
+  margin: 0;
+  padding: 0;
+  text-align: right;
+}
+
+#branding h1,
+#branding h1 a:link,
+#branding h1 a:visited,
+#user-tools,
+#user-tools a {
+  color: #fff;
+}
+
+#branding h1 {
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+#user-tools a:hover,
+#user-tools a:focus,
+#branding h1 a:hover,
+#branding h1 a:focus {
+  color: #f59e0b;
+}
+
+.dashboard-home-link {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 6px 12px;
+  border: 1px solid rgb(245 158 11 / 55%);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 5%);
+  color: #fff !important;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.dashboard-home-link:hover,
+.dashboard-home-link:focus {
+  background: #f59e0b;
+  color: #060e20 !important;
+}
+
+div.breadcrumbs {
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  background: #112247;
+  color: #cbd5e1;
+}
+
+div.breadcrumbs a {
+  color: #fff;
+}
+
+#content {
+  width: auto;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 24px clamp(14px, 3vw, 40px);
+}
+
+#content-main {
+  min-width: 0;
+}
+
+#content h1,
+#content h2,
+#content h3 {
+  color: #0a1632;
+  font-weight: 700;
+}
+
+.module,
+.inline-group,
+#changelist,
+#changelist-filter {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 20px -2px rgb(10 22 50 / 6%), 0 1px 3px rgb(10 22 50 / 4%);
+}
+
+.module h2,
+.module caption,
+.inline-group h2 {
+  border-bottom: 1px solid #1a3266;
+  border-radius: 9px 9px 0 0;
+  background: #112247;
+  color: #fff;
+}
+
+#changelist-filter {
+  overflow: hidden;
+}
+
+#changelist-search > div {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+#changelist-search label[for="searchbar"] {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 12px;
+  display: flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+#changelist-search label[for="searchbar"] img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+#changelist-search #searchbar {
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  min-width: 0;
+  flex: 0 1 360px;
+  padding-left: 38px;
+}
+
+#changelist-search input[type="submit"] {
+  flex: 0 0 auto;
+}
+
+#changelist-filter h2 {
+  background: #112247;
+  color: #fff;
+}
+
+#changelist-filter li.selected a {
+  color: #0a1632;
+  font-weight: 700;
+}
+
+#changelist table thead th {
+  background: #f8fafc;
+  color: #475569;
+}
+
+#changelist table tbody tr:hover,
+.results tbody tr:hover {
+  background: #f4f7fc;
+}
+
+input,
+select,
+textarea,
+.vTextField,
+.vLargeTextField {
+  border-color: #cbd5e1;
+  border-radius: 6px;
+  color: #0f172a;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.vTextField:focus,
+.vLargeTextField:focus {
+  border-color: #2563eb;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+
+.form-row {
+  padding: 16px 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.form-row label {
+  color: #334155;
+  font-weight: 600;
+}
+
+.form-row .help,
+.help,
+p.help {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.aligned .form-row div.help {
+  margin-left: 0;
+  padding-top: 6px;
+}
+
+.field-district select {
+  min-width: min(360px, 100%);
+}
+
+.submit-row {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button,
+.object-tools a:link,
+.object-tools a:visited {
+  border: 1px solid #0a1632;
+  border-radius: 6px;
+  background: #0a1632;
+  color: #fff;
+}
+
+input[type="submit"]:hover,
+input[type="button"]:hover,
+.submit-row input:hover,
+a.button:hover,
+.object-tools a:hover {
+  border-color: #112247;
+  background: #112247;
+  color: #fff;
+}
+
+.object-tools a:focus,
+.object-tools a:active {
+  background: #1a3266;
+  color: #fff;
+}
+
+.submit-row a.deletelink:link,
+.submit-row a.deletelink:visited {
+  border-color: #991b1b;
+  background: #b91c1c;
+  color: #fff;
+}
+
+.submit-row a.deletelink:hover,
+.submit-row a.deletelink:focus {
+  border-color: #7f1d1d;
+  background: #991b1b;
+  color: #fff;
+}
+
+.paginator a:link,
+.paginator a:visited {
+  border-radius: 5px;
+}
+
+.messagelist li.success {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.messagelist li.warning {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.messagelist li.error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (max-width: 767px) {
+  #content {
+    padding: 16px 12px;
+  }
+
+  #header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px;
+  }
+
+  #user-tools {
+    width: 100%;
+    text-align: left;
+    line-height: 1.8;
+  }
+
+  .cyber-admin-brand__logo {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+  }
+
+  .cyber-admin-brand__title {
+    font-size: 16px;
+  }
+
+  #content h1 {
+    font-size: 24px;
+  }
+
+  .form-row {
+    padding: 12px 8px;
+  }
+
+  .aligned .form-row label {
+    width: auto;
+    padding: 0 0 6px;
+    text-align: left;
+  }
+
+  .aligned .form-row div {
+    margin-left: 0;
+  }
+
+  .aligned .form-row input,
+  .aligned .form-row select,
+  .aligned .form-row textarea,
+  .field-district select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .submit-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .submit-row input {
+    margin: 0;
+  }
+
+  #changelist-filter {
+    position: static;
+    width: auto;
+    margin: 16px 0 0;
+  }
+}

@@ -1,0 +1,32 @@
+{% extends "core/base.html" %}
+{% block content %}
+<main class="px-4 py-10 sm:px-6">
+  <section class="card mx-auto max-w-3xl p-5 sm:p-8">
+    <h2 class="text-2xl font-extrabold text-rose-700">Delete all records and uploads?</h2>
+    <p>
+      This will permanently delete all <strong>{{ record_count }}</strong> records in the database,
+      not only the current page or search results.
+    </p>
+    <p>
+      It will also delete all <strong>{{ batch_count }}</strong> upload history entries and their stored spreadsheet files.
+    </p>
+    <p class="font-semibold text-rose-700">
+      Related recovery history and assignments will also be deleted. This action cannot be undone.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="mb-5">
+        {{ form.confirmation.label_tag }}
+        {{ form.confirmation }}
+        {% for error in form.confirmation.errors %}
+          <div class="mt-2 text-sm font-medium text-rose-700" role="alert">{{ error }}</div>
+        {% endfor %}
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <button class="rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700" type="submit">Permanently delete all records and uploads</button>
+        <a class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" href="{% url 'records' %}">Cancel</a>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,24 @@
+databases:
+  - name: cyber-exper-db
+    plan: free
+    databaseName: cyber_exper
+    user: cyber_exper
+
+services:
+  - type: web
+    plan: free
+    name: cyber-exper
+    runtime: python
+    buildCommand: 'bash build.sh'
+    startCommand: 'gunicorn cyber_exper.wsgi:application'
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cyber-exper-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: WEB_CONCURRENCY
+        value: 1

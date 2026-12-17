@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}
+{% block content %}
+<main class="px-4 py-10 sm:px-6">
+  <section class="card mx-auto max-w-2xl p-5 sm:p-8">
+    <h2 class="text-2xl font-extrabold text-rose-700">Delete record?</h2>
+    <p>
+      Permanently delete Request ID <strong>{{ record.request_id }}</strong>
+      (IMEI {{ record.imei|default:"not provided" }})?
+    </p>
+    <p class="font-semibold text-rose-700">
+      This also deletes its recovery history and assignments. This action cannot be undone.
+    </p>
+    <div class="flex flex-wrap gap-3">
+      <form method="post">
+        {% csrf_token %}
+        <button class="rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700" type="submit" name="confirm" value="yes">Confirm delete</button>
+      </form>
+      <a class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" href="{% url 'records' %}">Cancel</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

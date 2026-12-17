@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; <a href="{% url 'admin:core_district_changelist' %}">Districts</a>
+    &rsaquo; Upload PIN codes
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div id="content-main">
+    <h1>Upload District PIN Codes</h1>
+    <p>
+      Upload an Excel workbook with one PIN code mapping per row. Districts are matched by
+      both state and district name; missing districts are created automatically.
+    </p>
+    <p>
+      New and updated mappings are marked <strong>VERIFIED</strong> automatically. An existing
+      mapping for the same PIN and district is updated; mappings for that PIN in other districts
+      are kept. Confirm your source data is correct before uploading. Store the Pincode column as
+      text to preserve leading zeroes.
+    </p>
+
+    <section class="module">
+      <h2>Required Excel format</h2>
+      <p>Use these column headers. Repeat the State and District values for each PIN code.</p>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>State</th>
+              <th>District</th>
+              <th>Pincode</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Example State</td>
+              <td>Example District</td>
+              <td>000000</td>
+            </tr>
+            <tr>
+              <td>Example State</td>
+              <td>Example District</td>
+              <td>000001</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Example values only:</strong> replace them with your authoritative data before uploading.</p>
+      <p>
+        <a href="{% url 'admin:core_district_pin_code_template' %}">Download sample Excel workbook</a>
+      </p>
+    </section>
+
+    <form method="post" enctype="multipart/form-data" class="aligned">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="submit-row">
+        <input type="submit" value="Upload PIN codes" class="default">
+      </div>
+    </form>
+  </div>
+{% endblock %}

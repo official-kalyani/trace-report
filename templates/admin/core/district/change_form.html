@@ -1,0 +1,12 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools %}
+  {% if not change and request.user.is_superuser %}
+    <ul class="object-tools">
+      <li>
+        <a href="{% url 'admin:core_district_upload_pin_codes' %}">Upload PIN codes from Excel</a>
+      </li>
+    </ul>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
