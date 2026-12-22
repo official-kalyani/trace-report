@@ -1,4 +1,5 @@
 import logging
+import zipfile
 from datetime import datetime
 from functools import wraps
 from urllib.parse import urlencode
@@ -23,10 +24,9 @@ from .forms import (
     RecoveryUpdateForm,
 )
 from .importer import (
-    frame_fingerprint,
-    import_frame,
+    file_sha256,
+    import_uploaded_file,
     map_unassigned_records,
-    read_frame,
 )
 from .models import (
     AccountLockout,
@@ -445,16 +445,15 @@ def upload_excel(request):
     if request.method == "POST" and form.is_valid():
         uploaded_file = form.cleaned_data["file"]
         try:
-            frame = read_frame(uploaded_file)
-        except ValueError as exc:
-            messages.error(request, f"Import failed: {exc}")
+            content_sha256 = file_sha256(uploaded_file)
+        except (OSError, ValueError) as exc:
+            messages.error(request, f"Unable to read uploaded file: {exc}")
             return redirect("upload")
 
-        content_sha256 = frame_fingerprint(frame)
-        if _find_previous_import(content_sha256):
+        if ImportBatch.objects.filter(content_sha256=content_sha256).exists():
             messages.error(
                 request,
-                "This spreadsheet data has already been uploaded. The duplicate upload was not imported.",
+                "This exact spreadsheet file has already been uploaded. The duplicate upload was not imported.",
             )
             return redirect("upload")
 
@@ -468,20 +467,12 @@ def upload_excel(request):
         try:
             with transaction.atomic():
                 batch.save()
-        except IntegrityError:
-            if not ImportBatch.objects.filter(content_sha256=content_sha256).exists():
-                raise
-            if batch.file:
-                batch.file.delete(save=False)
-            messages.error(
-                request,
-                "This spreadsheet data has already been uploaded. The duplicate upload was not imported.",
-            )
-            return redirect("upload")
-
-        try:
-            with transaction.atomic():
-                count = import_frame(frame, batch, request.user)
+                # Read from stored file, not from a second in-memory DataFrame.
+                batch.file.open("rb")
+                try:
+                    count = import_uploaded_file(batch.file, batch, request.user)
+                finally:
+                    batch.file.close()
                 batch.refresh_from_db()
                 write_audit_log(
                     request,
@@ -489,10 +480,28 @@ def upload_excel(request):
                     batch.pk,
                     f"Imported {count} records; rejected {batch.rejected_rows}.",
                 )
-        except ValueError as exc:
-            batch.file.delete(save=False)
-            batch.delete()
+        except (ValueError, OSError, zipfile.BadZipFile) as exc:
+            if batch.pk:
+                stored_name = batch.file.name
+                batch.delete()
+                if stored_name:
+                    try:
+                        batch.file.storage.delete(stored_name)
+                    except Exception:
+                        logger.exception("Could not remove failed upload file %s", stored_name)
             messages.error(request, f"Import failed: {exc}")
+        except Exception:
+            logger.exception("Excel import failed for uploaded file %s", uploaded_file.name)
+            if batch.pk:
+                stored_name = batch.file.name
+                storage = batch.file.storage
+                batch.delete()
+                if stored_name:
+                    try:
+                        storage.delete(stored_name)
+                    except Exception:
+                        logger.exception("Could not remove failed upload file %s", stored_name)
+            messages.error(request, "Import failed. Check the server logs for the detailed error.")
         else:
             messages.success(
                 request,
@@ -502,43 +511,6 @@ def upload_excel(request):
 
     batches = ImportBatch.objects.order_by("-created_at")[:20]
     return render(request, "core/upload.html", {"form": form, "batches": batches})
-
-
-def _find_previous_import(content_sha256):
-    existing_batch = ImportBatch.objects.filter(content_sha256=content_sha256).first()
-    if existing_batch:
-        return existing_batch
-
-    legacy_batches = ImportBatch.objects.filter(content_sha256__isnull=True).exclude(file="")
-    for batch in legacy_batches.order_by("pk").iterator():
-        file_opened = False
-        try:
-            batch.file.open("rb")
-            file_opened = True
-            previous_frame = read_frame(batch.file)
-        except (OSError, ValueError) as exc:
-            logger.warning(
-                "Could not fingerprint stored file for import batch %s: %s",
-                batch.pk,
-                exc,
-            )
-            continue
-        finally:
-            if file_opened:
-                batch.file.close()
-
-        previous_sha256 = frame_fingerprint(previous_frame)
-        existing_batch = ImportBatch.objects.filter(content_sha256=previous_sha256).first()
-        if previous_sha256 == content_sha256:
-            if existing_batch:
-                return existing_batch
-            batch.content_sha256 = previous_sha256
-            batch.save(update_fields=["content_sha256"])
-            return batch
-        if not existing_batch:
-            batch.content_sha256 = previous_sha256
-            batch.save(update_fields=["content_sha256"])
-    return None
 
 
 @role_required("ADMIN")

@@ -1,4 +1,6 @@
+import csv
 import hashlib
+import io
 import json
 import logging
 import re
@@ -12,6 +14,7 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from smtplib import SMTPException
 from xlrd.biffh import XLRDError
+from openpyxl import load_workbook
 
 from .models import (
     District,
@@ -132,45 +135,89 @@ def _districts_from_verified_mappings(mappings):
     return list(districts_by_id.values())
 
 
-def frame_fingerprint(frame):
-    normalized_columns = [normalize(column) for column in frame.columns]
-    rows = []
-    for row in frame.itertuples(index=False, name=None):
-        normalized_row = {
-            column: "" if pd.isna(value) else str(value).strip()
-            for column, value in zip(normalized_columns, row)
-        }
-        rows.append(normalized_row)
-    rows.sort(key=lambda row: json.dumps(row, sort_keys=True, ensure_ascii=False))
+def file_sha256(uploaded_file, chunk_size=1024 * 1024):
+    """Hash the original file incrementally without loading it into RAM."""
+    digest = hashlib.sha256()
+    uploaded_file.seek(0)
+    for chunk in uploaded_file.chunks(chunk_size):
+        digest.update(chunk)
+    uploaded_file.seek(0)
+    return digest.hexdigest()
 
-    content = json.dumps(
-        {"columns": sorted(normalized_columns), "rows": rows},
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-    )
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+def _iter_upload_rows(uploaded_file):
+    """Yield (headers, row_number, values) while streaming an upload."""
+    name = uploaded_file.name.lower()
+    uploaded_file.seek(0)
+
+    if name.endswith('.xlsx') or name.endswith('.xlsm'):
+        workbook = load_workbook(
+            uploaded_file,
+            read_only=True,
+            data_only=True,
+            keep_links=False,
+        )
+        try:
+            sheet = workbook.active
+            rows = sheet.iter_rows(values_only=True)
+            headers = next(rows, None)
+            if not headers:
+                raise ValueError('The Excel file contains no header row.')
+            headers = [str(value).strip() if value is not None else '' for value in headers]
+            yield headers, 1, None
+            for row_number, values in enumerate(rows, start=2):
+                yield headers, row_number, values
+        finally:
+            workbook.close()
+        return
+
+    if name.endswith('.csv'):
+        # UploadedFile may be an in-memory or temporary upload. TextIOWrapper
+        # streams decoding; detach it so Django retains ownership of the file.
+        uploaded_file.seek(0)
+        text_file = io.TextIOWrapper(uploaded_file, encoding='utf-8-sig', newline='')
+        try:
+            reader = csv.reader(text_file)
+            headers = next(reader, None)
+            if not headers:
+                raise ValueError('The CSV file contains no header row.')
+            headers = [str(value).strip() for value in headers]
+            yield headers, 1, None
+            for row_number, values in enumerate(reader, start=2):
+                yield headers, row_number, values
+        except UnicodeDecodeError as exc:
+            raise ValueError('CSV must be saved as UTF-8.') from exc
+        finally:
+            try:
+                text_file.detach()
+            except Exception:
+                pass
+            uploaded_file.seek(0)
+        return
+
+    if name.endswith('.xls'):
+        raise ValueError(
+            'The memory-efficient importer supports .xlsx, .xlsm and .csv files. '
+            'Please save this workbook as .xlsx and upload it again.'
+        )
+
+    raise ValueError('Unsupported file type. Upload an .xlsx, .xlsm or .csv file.')
 
 
 def read_frame(uploaded_file):
+    """Legacy helper retained for other callers; avoid using for large uploads."""
     name = uploaded_file.name.lower()
     try:
-        if name.endswith(".csv"):
-            return pd.read_csv(uploaded_file, dtype=str).fillna("")
-        if name.endswith(".xls"):
-            return pd.read_excel(uploaded_file, dtype=str, engine="xlrd").fillna("")
-        return pd.read_excel(uploaded_file, dtype=str, engine="openpyxl").fillna("")
+        if name.endswith('.csv'):
+            return pd.read_csv(uploaded_file, dtype=str).fillna('')
+        if name.endswith('.xls'):
+            return pd.read_excel(uploaded_file, dtype=str, engine='xlrd').fillna('')
+        return pd.read_excel(uploaded_file, dtype=str, engine='openpyxl').fillna('')
     except (
-        ImportError,
-        OSError,
-        UnicodeDecodeError,
-        ValueError,
-        XLRDError,
-        zipfile.BadZipFile,
-        pd.errors.EmptyDataError,
-        pd.errors.ParserError,
+        ImportError, OSError, UnicodeDecodeError, ValueError, XLRDError,
+        zipfile.BadZipFile, pd.errors.EmptyDataError, pd.errors.ParserError,
     ) as exc:
-        raise ValueError(f"Unable to read the uploaded file: {exc}") from exc
+        raise ValueError(f'Unable to read the uploaded file: {exc}') from exc
 
 
 def _parse_latest_access(value):
@@ -188,149 +235,200 @@ def _parse_latest_access(value):
 
 
 @transaction.atomic
-def import_frame(frame, batch, user):
-    columns = {normalize(column): column for column in frame.columns}
+def import_uploaded_file(uploaded_file, batch, user, batch_size=100):
+    """Stream XLSX/CSV rows and import them in small database batches."""
+    row_iterator = iter(_iter_upload_rows(uploaded_file))
+    try:
+        headers, _, _ = next(row_iterator)
+    except StopIteration:
+        raise ValueError('The uploaded file is empty.')
+
+    columns = {normalize(column): index for index, column in enumerate(headers) if column}
     mapping = {}
     for canonical, aliases in ALIASES.items():
         for alias in aliases:
-            if normalize(alias) in columns:
-                mapping[canonical] = columns[normalize(alias)]
+            normalized = normalize(alias)
+            if normalized in columns:
+                mapping[canonical] = columns[normalized]
                 break
 
-    missing = [required for required in ("request id", "imei") if required not in mapping]
+    missing = [required for required in ('request id', 'imei') if required not in mapping]
     if missing:
-        raise ValueError("Missing required columns: " + ", ".join(missing))
+        raise ValueError('Missing required columns: ' + ', '.join(missing))
 
-    batch.total_rows = len(frame)
-    batch.save(update_fields=["total_rows"])
     imported = 0
+    total_rows = 0
+    rejected_rows = 0
     officer_notifications = {}
+    pin_cache = {}
+    station_cache = {}
+    officer_cache = {}
+    records_to_create = []
+    errors_to_create = []
 
-    for index, row in frame.iterrows():
-        raw_data = {str(key): str(value) for key, value in row.to_dict().items()}
+    def cell(row, key):
+        index = mapping.get(key)
+        if index is None or index >= len(row) or row[index] is None:
+            return ''
+        value = row[index]
+        if hasattr(value, 'strip'):
+            return value.strip()
+        return str(value).strip()
 
-        def value_for(key):
-            return str(row[mapping[key]]).strip() if key in mapping else ""
+    def flush_errors():
+        nonlocal errors_to_create
+        if errors_to_create:
+            ImportErrorRecord.objects.bulk_create(errors_to_create, batch_size=batch_size)
+            errors_to_create = []
 
-        request_id = value_for("request id")
-        imei = re.sub(r"\D", "", value_for("imei"))
+    def flush_records():
+        nonlocal records_to_create, imported
+        if not records_to_create:
+            return
+        created_records = MobileTheftRecord.objects.bulk_create(
+            records_to_create, batch_size=batch_size
+        )
+        # Django/PostgreSQL populates primary keys for bulk_create. Keep related
+        # assignment creation after record insertion to preserve FK relationships.
+        for record in created_records:
+            districts = record._import_districts
+            for district in districts:
+                officer_profile = officer_cache.get(district.pk)
+                if officer_profile is None and district.pk not in officer_cache:
+                    officer_profile = (
+                        UserProfile.objects.filter(
+                            role='DISTRICT', district=district,
+                            is_active_profile=True, user__is_active=True,
+                        ).select_related('user').order_by('-created_at', '-pk').first()
+                    )
+                    officer_cache[district.pk] = officer_profile
+                if officer_profile:
+                    DistrictAssignment.objects.create(
+                        record=record,
+                        officer=officer_profile.user,
+                        district=district,
+                        assigned_by=user,
+                        recovery_status_at_forwarding=record.recovery_status,
+                    )
+                    notification = officer_notifications.get(officer_profile.user_id)
+                    if notification is None:
+                        officer_notifications[officer_profile.user_id] = [
+                            officer_profile.user, district.district_name, 1,
+                            officer_profile.email or officer_profile.user.email,
+                        ]
+                    else:
+                        notification[2] += 1
+                else:
+                    logger.warning(
+                        'Imported record %s mapped to district %s but no active district officer was found.',
+                        record.pk, district.pk,
+                    )
+        imported += len(created_records)
+        records_to_create = []
+
+    for headers, row_number, row in row_iterator:
+        if row is None:
+            continue
+        total_rows += 1
+        raw_data = {
+            str(header): ('' if index >= len(row) or row[index] is None else str(row[index]))
+            for index, header in enumerate(headers)
+        }
+        request_id = cell(row, 'request id')
+        imei = re.sub(r'\D', '', cell(row, 'imei'))
 
         def reject(reason):
-            ImportErrorRecord.objects.create(
-                batch=batch,
-                row_number=index + 2,
-                request_id=request_id,
-                reason=reason,
-                raw_data=raw_data,
-            )
+            nonlocal rejected_rows
+            errors_to_create.append(ImportErrorRecord(
+                batch=batch, row_number=row_number, request_id=request_id,
+                reason=reason, raw_data=raw_data,
+            ))
+            rejected_rows += 1
+            if len(errors_to_create) >= batch_size:
+                flush_errors()
 
         if not request_id:
-            reject("Request ID is missing")
+            reject('Request ID is missing')
             continue
         if not imei:
-            reject("IMEI is missing")
+            reject('IMEI is missing')
             continue
 
-        pin_value = value_for("pin code")
-        if pin_value and not re.fullmatch(r"\d{6}", pin_value):
-            reject("PIN code must contain exactly six digits")
+        pin_value = cell(row, 'pin code')
+        if pin_value and not re.fullmatch(r'\d{6}', pin_value):
+            reject('PIN code must contain exactly six digits')
             continue
 
         try:
-            latest_access = _parse_latest_access(value_for("latest access after lost"))
+            latest_access = _parse_latest_access(cell(row, 'latest access after lost'))
         except ValueError as exc:
             reject(str(exc))
             continue
 
-        pin_code = pin_value
-        verified_pins = list(PinCode.objects.filter(
-            pin_code=pin_code,
-            verification_status="VERIFIED",
-            district__is_active=True,
-        ).select_related("district"))
-        candidate_districts = _districts_from_verified_mappings(verified_pins)
-        pincode = candidate_districts[0] if len(candidate_districts) == 1 else None
-        station_name = value_for("police station")
+        candidate_districts = []
+        district = None
+        if pin_value:
+            if pin_value not in pin_cache:
+                verified_pins = list(PinCode.objects.filter(
+                    pin_code=pin_value,
+                    verification_status='VERIFIED',
+                    district__is_active=True,
+                ).select_related('district'))
+                pin_cache[pin_value] = _districts_from_verified_mappings(verified_pins)
+            candidate_districts = pin_cache[pin_value]
+            district = candidate_districts[0] if len(candidate_districts) == 1 else None
+
+        station_name = cell(row, 'police station')
         police_station = None
         if station_name:
-            if pincode is None:
-                reject("A verified active PIN mapping is required to map the police station")
+            if district is None:
+                reject('A verified active PIN mapping is required to map the police station')
                 continue
-            police_station = PoliceStation.objects.filter(
-                district=pincode,
-                station_name__iexact=station_name,
-                is_active=True,
-            ).first()
+            station_key = (district.pk, station_name.casefold())
+            if station_key not in station_cache:
+                station_cache[station_key] = PoliceStation.objects.filter(
+                    district=district, station_name__iexact=station_name,
+                    is_active=True,
+                ).first()
+            police_station = station_cache[station_key]
             if police_station is None:
-                reject("Police station was not found in the mapped district")
+                reject('Police station was not found in the mapped district')
                 continue
 
-        record = MobileTheftRecord.objects.create(
+        record = MobileTheftRecord(
             request_id=request_id,
-            reporting_number=value_for("reporting num"),
+            reporting_number=cell(row, 'reporting num'),
             imei=imei,
             imei_valid=(len(imei) == 15),
-            brand=value_for("brand"),
-            model=value_for("model"),
-            number_used_after_lost=value_for("num used after lost"),
-            alternate_number=value_for("alternate number"),
+            brand=cell(row, 'brand'),
+            model=cell(row, 'model'),
+            number_used_after_lost=cell(row, 'num used after lost'),
+            alternate_number=cell(row, 'alternate number'),
             latest_access_after_lost=latest_access,
-            complainant_name=value_for("name"),
-            address=value_for("address"),
-            pin_code=pin_code,
-            district=pincode if pincode else None,
+            complainant_name=cell(row, 'name'),
+            address=cell(row, 'address'),
+            pin_code=pin_value,
+            district=district,
             police_station=police_station,
-            state_name=pincode.state_name if pincode else "",
+            state_name=district.state_name if district else '',
             import_batch=batch,
         )
+        record._import_districts = [district] if district else candidate_districts
+        records_to_create.append(record)
 
-        districts_to_assign = (
-            [pincode] if pincode else candidate_districts
-        )
-        for district in districts_to_assign:
-            officer_profile = (
-                UserProfile.objects.filter(
-                    role="DISTRICT",
-                    district=district,
-                    is_active_profile=True,
-                    user__is_active=True,
-                )
-                .select_related("user")
-                .order_by("-created_at", "-pk")
-                .first()
-            )
-            if officer_profile:
-                DistrictAssignment.objects.create(
-                    record=record,
-                    officer=officer_profile.user,
-                    district=district,
-                    assigned_by=user,
-                    recovery_status_at_forwarding=record.recovery_status,
-                )
-                notification = officer_notifications.get(officer_profile.user_id)
-                if notification is None:
-                    officer_notifications[officer_profile.user_id] = [
-                        officer_profile.user,
-                        district.district_name,
-                        1,
-                        officer_profile.email or officer_profile.user.email,
-                    ]
-                else:
-                    notification[2] += 1
-            else:
-                logger.warning(
-                    "Imported record %s mapped to district %s but no active district officer was found.",
-                    record.pk,
-                    district.pk,
-                )
-        imported += 1
+        if len(records_to_create) >= batch_size:
+            flush_records()
+            flush_errors()
+
+    flush_records()
+    flush_errors()
 
     for officer, district_name, record_count, email in officer_notifications.values():
         Notification.objects.create(
             user=officer,
             message=(
-                f"Import complete: {record_count} new record(s) are available "
-                f"on your {district_name} dashboard."
+                f'Import complete: {record_count} new record(s) are available '
+                f'on your {district_name} dashboard.'
             ),
         )
         if email:
@@ -341,14 +439,16 @@ def import_frame(frame, batch, user):
             )
         else:
             logger.info(
-                "District officer %s has no email address; in-app notification was created.",
+                'District officer %s has no email address; in-app notification was created.',
                 officer.pk,
             )
 
+    batch.total_rows = total_rows
     batch.imported_rows = imported
-    batch.rejected_rows = batch.errors.count()
-    batch.save(update_fields=["imported_rows", "rejected_rows"])
+    batch.rejected_rows = rejected_rows
+    batch.save(update_fields=['total_rows', 'imported_rows', 'rejected_rows'])
     return imported
+
 
 
 @transaction.atomic
